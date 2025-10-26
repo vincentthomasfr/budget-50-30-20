@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Budget 50/30/20 — Vincent THOMAS</title>
+  <meta name="description" content="Outil simple pour répartir un salaire selon la méthode 50/30/20. Données stockées localement.">
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#0ea5a6;--muted:#94a3b8;--glass:rgba(255,255,255,0.03)}
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial}
+    body{margin:0;background:linear-gradient(180deg,#071126 0%, #071827 100%);color:#e6eef8;min-height:100vh;padding:20px}
+    .wrap{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+    h1{font-size:20px;margin:0}
+    nav a{color:var(--muted);text-decoration:none;margin-left:12px;font-size:14px}
+    nav a:hover{text-decoration:underline}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);}
+    input[type=number], input[type=text]{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:inherit;width:100%}
+    button{background:var(--accent);border:0;padding:8px 12px;border-radius:8px;color:#042026;cursor:pointer}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .envelope{padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);}
+    .env-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .env-title{font-weight:600}
+    .amount{font-size:18px;font-weight:700}
+    .muted{color:var(--muted);font-size:13px}
+    .expenses{margin-top:8px}
+    .expense{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);margin-bottom:8px}
+    .row{display:flex;gap:10px;align-items:center}
+    .form-row{display:flex;gap:8px;margin-top:8px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    a.btn{display:inline-block;padding:8px 10px;border-radius:8px;text-decoration:none;color:#042026;background:#f3f4f6}
+    @media(max-width:900px){.grid{grid-template-columns:1fr}.header-right{width:100%}}
+  </style>
+
+  <!-- jsPDF pour export PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Budget 50/30/20 — Vincent THOMAS</h1>
+        <div class="small">Saisis ton salaire, répartis automatiquement et ajoute des dépenses par enveloppe.</div>
+      </div>
+      <div class="header-right" style="display:flex;gap:8px;align-items:center">
+        <nav>
+          <a href="#app">App</a>
+          <a href="legal.html">Mentions légales</a>
+        </nav>
+      </div>
+    </header>
+
+    <section id="app" class="grid">
+      <!-- Enveloppe Besoins Essentiels -->
+      <div class="card envelope" id="essential">
+        <div class="env-head">
+          <div>
+            <div class="env-title">50% - Besoins essentiels</div>
+            <div class="muted">logement, factures, alimentation...</div>
+          </div>
+          <div class="amount" id="amt-essential">0€</div>
+        </div>
+        <div class="muted">Restant: <span id="rem-essential">0€</span></div>
+        <div class="expenses" id="list-essential"></div>
+        <div class="form-row">
+          <input id="ename-essential" type="text" placeholder="Nom dépense">
+          <input id="eamount-essential" type="number" min="0" step="0.01" placeholder="Montant">
+          <button data-env="essential" class="add-exp">Ajouter</button>
+        </div>
+      </div>
+
+      <!-- Enveloppe Envies -->
+      <div class="card envelope" id="wants">
+        <div class="env-head">
+          <div>
+            <div class="env-title">30% - Envies</div>
+            <div class="muted">loisirs, abonnements, sorties...</div>
+          </div>
+          <div class="amount" id="amt-wants">0€</div>
+        </div>
+        <div class="muted">Restant: <span id="rem-wants">0€</span></div>
+        <div class="expenses" id="list-wants"></div>
+        <div class="form-row">
+          <input id="ename-wants" type="text" placeholder="Nom dépense">
+          <input id="eamount-wants" type="number" min="0" step="0.01" placeholder="Montant">
+          <button data-env="wants" class="add-exp">Ajouter</button>
+        </div>
+      </div>
+
+      <!-- Enveloppe Épargne -->
+      <div class="card envelope" id="savings">
+        <div class="env-head">
+          <div>
+            <div class="env-title">20% - Épargne</div>
+            <div class="muted">épargne, investissements, imprévus...</div>
+          </div>
+          <div class="amount" id="amt-savings">0€</div>
+        </div>
+        <div class="muted">Restant: <span id="rem-savings">0€</span></div>
+        <div class="expenses" id="list-savings"></div>
+        <div class="form-row">
+          <input id="ename-savings" type="text" placeholder="Nom dépense">
+          <input id="eamount-savings" type="number" min="0" step="0.01" placeholder="Montant">
+          <button data-env="savings" class="add-exp">Ajouter</button>
+        </div>
+      </div>
+
+      <!-- Résumé -->
+      <div class="card">
+        <h3>Résumé</h3>
+        <div style="margin-top:8px">
+          <div class="row" style="justify-content:space-between"><div class="muted">Salaire</div><div id="sum-salary">0€</div></div>
+          <div class="row" style="justify-content:space-between"><div class="muted">Total dépenses</div><div id="sum-exp">0€</div></div>
+          <div class="row" style="justify-content:space-between"><div class="muted">Reste total</div><div id="sum-rem">0€</div></div>
+          <div style="height:8px"></div>
+          <button id="reset">Réinitialiser</button>
+          <button id="exportCSV" style="background:#f3f4f6;color:#042026">Exporter CSV</button>
+          <button id="exportPDF" style="background:#f3f4f6;color:#042026">Exporter PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="small">Les données sont stockées localement dans ton navigateur. Site hébergé sur GitHub Pages par Vincent THOMAS.</div>
+    </footer>
+  </div>
+
+<script>
+(function(){
+  const fmt = v => Number(v).toLocaleString('fr-FR',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2})+'€';
+  const el = id => document.getElementById(id);
+
+  const state = {
+    salary: 0,
+    envelopes: {
+      essential: {pct:0.5, total:0, expenses:[]},
+      wants: {pct:0.3, total:0, expenses:[]},
+      savings: {pct:0.2, total:0, expenses:[]}
+    }
+  };
+
+  function save(){ localStorage.setItem('b50state', JSON.stringify(state)); }
+  function load(){
+    const raw = localStorage.getItem('b50state');
+    if(raw){ try{ Object.assign(state, JSON.parse(raw)); }catch(e){console.warn(e);} }
+  }
+
+  function round(n){ return Math.round((n+Number.EPSILON)*100)/100; }
+  function distribute(){
+    const s = Number(state.salary)||0;
+    state.envelopes.essential.total = round(s*0.5);
+    state.envelopes.wants.total = round(s*0.3);
+    state.envelopes.savings.total = round(s*0.2);
+  }
+
+  function updateUI(){
+    el('sum-salary').textContent = fmt(state.salary||0);
+    let totalSpent=0, totalRemain=0;
+    ['essential','wants','savings'].forEach(key=>{
+      const env = state.envelopes[key];
+      el('amt-'+key).textContent = fmt(env.total||0);
+      const spent = env.expenses.reduce((a,b)=>a+Number(b.amount),0);
+      const remain = Math.max(0,round(env.total-spent));
+      el('rem-'+key).textContent = fmt(remain);
+      totalSpent+=spent; totalRemain+=remain;
+      const list = el('list-'+key); list.innerHTML='';
+      env.expenses.forEach((ex,i)=>{
+        const div=document.createElement('div'); div.className='expense';
+        div.innerHTML=`<div><strong>${escapeHtml(ex.name)}</strong></div><div>${fmt(ex.amount)} <button data-idx="${i}" data-env="${key}" class="del">Suppr</button></div>`;
+        list.appendChild(div);
+      });
+    });
+    el('sum-exp').textContent=fmt(totalSpent);
+    el('sum-rem').textContent=fmt(totalRemain);
+    save();
+  }
+
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+  // Events
+  el('applySalary')?.addEventListener('click',()=>{
+    const v=Number(el('salary').value||0);
+    if(isNaN(v)||v<0){alert('Donne un salaire valide.');return;}
+    state.salary=round(v); distribute(); updateUI();
+  });
+
+  document.querySelectorAll('.add-exp').forEach(btn=>{
+    btn.addEventListener('click',e=>{
+      const env=e.target.dataset.env;
+      const nameInput=el('ename-'+env);
+      const amountInput=el('eamount-'+env);
+      const name=(nameInput.value||'').trim();
+      const amount=Number(amountInput.value||0);
+      if(!name){alert('Donne un nom à la dépense.'); return;}
+      if(isNaN(amount)||amount<=0){alert('Montant invalide.'); return;}
+      const envObj=state.envelopes[env];
+      const spent=envObj.expenses.reduce((a,b)=>a+Number(b.amount),0);
+      if(amount>(envObj.total-spent)){if(!confirm('La dépense dépasse le solde restant. Continuer?')) return;}
+      envObj.expenses.push({name:name,amount:round(amount)});
+      nameInput.value=''; amountInput.value='';
+      updateUI();
+    });
+  });
+
+  document.body.addEventListener('click',e=>{
+    if(e.target.classList.contains('del')){
+      const idx=Number(e.target.dataset.idx);
+      const env=e.target.dataset.env;
+      if(confirm('Supprimer cette dépense ?')){
+        state.envelopes[env].expenses.splice(idx,1);
+        updateUI();
+      }
+    }
+  });
+
+  el('reset').addEventListener('click',()=>{
+    if(!confirm('Tout réinitialiser ?')) return;
+    localStorage.removeItem('b50state');
+    state.salary=0; state.envelopes.essential.expenses=[];
+    state.envelopes.wants.expenses=[]; state.envelopes.savings.expenses=[];
+    distribute(); updateUI();
+  });
+
+  // Export CSV
+  el('exportCSV').addEventListener('click',()=>{
+    const rows=[['enveloppe','nom','montant','reste']];
+    ['essential','wants','savings'].forEach(k=>{
+      const env=state.envelopes[k];
+      const spent=env.expenses.reduce((a,b)=>a+Number(b.amount),0);
+      const remain=Math.max(0,round(env.total-spent));
+      env.expenses.forEach(e=>rows.push([k,e.name,e.amount,remain]));
+    });
+    rows.push(['TOTAL','','',el('sum-rem').textContent]);
+    const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='depenses_50-30-20.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
+
+  // Export PDF
+  el('exportPDF').addEventListener('click',()=>{
+    const { jsPDF } = window.jspdf;
+    const doc=new jsPDF();
+    let y=10;
+    doc.setFontSize(14); doc.text('Budget 50/30/20 — Vincent THOMAS',10,y); y+=10;
+    ['essential','wants','savings'].forEach(k=>{
+      const env=state.envelopes[k]; const spent=env.expenses.reduce((a,b)=>a+Number(b.amount),0); const remain=Math.max(0,round(env.total-spent));
+      doc.setFontSize(12); doc.text(`${k.toUpperCase()} — Total: ${fmt(env.total)}, Restant: ${fmt(remain)}`,10,y); y+=6;
+      env.expenses.forEach(e=>{doc.setFontSize(10); doc.text(`${e.name}: ${fmt(e.amount)}`,12,y); y+=5;});
+      y+=4;
+    });
+    doc.setFontSize(12); doc.text(`Reste total: ${el('sum-rem').textContent}`,10,y);
+    doc.save('depenses_50-30-20.pdf');
+  });
+
+  // init
+  load(); distribute(); updateUI();
+})();
+</script>
+</body>
+</html>
